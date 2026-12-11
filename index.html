@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>柚盒</title>
+<link rel="icon" type="image/png" href="assets/icon-256.png">
+<link rel="shortcut icon" href="assets/icon.ico">
+<style>
+  :root, body[data-theme="light"]{
+    --bg:#f7f7f8; --panel:#ffffff; --sidebar:#f0f0f2; --line:#e4e4e7;
+    --text:#1c1c1e; --muted:#8a8a8e; --accent:#3b6ea5; --accent-soft:#e8f0f8;
+    --bubble-user:#3b6ea5; --bubble-user-text:#ffffff; --bubble-ai:#ffffff;
+    --danger:#c0392b; --danger-soft:#fbe9e7; --warn:#b8860b; --ok:#2e7d32;
+    --hover:#e6e6e9; --input-bg:#ffffff; --icon-hover:#f0f0f2;
+    --overlay:rgba(0,0,0,.28); --shadow:rgba(0,0,0,.12); --toast-bg:#1c1c1e; --toast-text:#fff;
+    --radius:10px;
+  }
+  body[data-theme="dark"]{
+    --bg:#1a1a1c; --panel:#242427; --sidebar:#1f1f21; --line:#3a3a3e;
+    --text:#e8e8ea; --muted:#9a9a9e; --accent:#6fa8dc; --accent-soft:#2c3b4d;
+    --bubble-user:#4a7fb5; --bubble-user-text:#ffffff; --bubble-ai:#2c2c2f;
+    --danger:#e57373; --danger-soft:#4a2c2c; --warn:#d7a94b; --ok:#66bb6a;
+    --hover:#333337; --input-bg:#2c2c2f; --icon-hover:#333337;
+    --overlay:rgba(0,0,0,.5); --shadow:rgba(0,0,0,.5); --toast-bg:#e8e8ea; --toast-text:#1c1c1e;
+  }
+  body[data-theme="fresh"]{
+    --bg:#f2faf6; --panel:#ffffff; --sidebar:#e8f5ee; --line:#cfe8da;
+    --text:#1c3a2c; --muted:#6f9b83; --accent:#2e9e6b; --accent-soft:#d9f2e4;
+    --bubble-user:#2e9e6b; --bubble-user-text:#ffffff; --bubble-ai:#ffffff;
+    --danger:#c0392b; --danger-soft:#fbe9e7; --warn:#b8860b; --ok:#2e7d32;
+    --hover:#dcf0e5; --input-bg:#ffffff; --icon-hover:#e8f5ee;
+    --overlay:rgba(0,60,30,.18); --shadow:rgba(0,80,40,.12); --toast-bg:#1c3a2c; --toast-text:#fff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;
+    background:var(--bg);color:var(--text);font-size:14px;line-height:1.6;display:flex;overflow:hidden;
+  }
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  input,textarea,select{font-family:inherit;font-size:14px}
+
+  #sidebar{width:250px;flex-shrink:0;background:var(--sidebar);border-right:1px solid var(--line);display:flex;flex-direction:column;height:100%}
+  /* 侧边栏与对话区之间的可拖动分隔条 */
+  #sidebar-resizer{flex-shrink:0;width:5px;cursor:col-resize;background:transparent;position:relative;z-index:5;margin-left:-2px}
+  #sidebar-resizer::after{content:"";position:absolute;left:2px;top:0;bottom:0;width:1px;background:transparent;transition:background .15s}
+  #sidebar-resizer:hover::after,#sidebar-resizer.dragging::after{background:var(--accent);width:2px}
+  #sidebar-resizer.dragging{background:var(--accent-soft)}
+  .side-head{padding:18px 16px 12px;display:flex;align-items:center;justify-content:space-between}
+  .side-actions{display:flex;gap:6px}
+  .brand{font-size:15px;font-weight:600;letter-spacing:.3px}
+  .brand span{color:var(--accent)}
+  .new-chat{background:var(--accent);color:var(--bubble-user-text);border-radius:8px;padding:7px 10px;font-size:12px}
+  .new-chat:hover{opacity:.88}
+  .new-chat.ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
+  .new-chat.ghost:hover{border-color:var(--accent);color:var(--accent);opacity:1}
+  #conv-list{flex:1;overflow-y:auto;padding:4px 8px}
+  #batch-bar{display:none;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:12px;color:var(--accent)}
+  #batch-bar.show{display:flex}
+  #batch-bar span{flex:1}
+  #batch-bar button{border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:12px;background:transparent;color:var(--muted)}
+  #batch-bar button:hover{border-color:var(--accent);color:var(--accent)}
+  #batch-bar #batch-del:hover{border-color:var(--danger);color:var(--danger)}
+  .conv.selected{background:var(--accent-soft);outline:1px solid var(--accent)}
+  .conv.selected .conv-title::after{content:" ✓";color:var(--accent)}
+
+  .folder{margin-bottom:4px}
+  .folder-head{display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:8px;cursor:pointer;user-select:none;font-size:13px}
+  .folder-head:hover{background:var(--hover)}
+  .folder-arrow{font-size:10px;color:var(--muted);width:12px;flex-shrink:0;transition:transform .15s}
+  .folder.collapsed .folder-arrow{transform:rotate(-90deg)}
+  .folder-icon{flex-shrink:0}
+  .folder-name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+  .folder-add,.folder-rename,.folder-del{opacity:0;color:var(--muted);font-size:13px;line-height:1;padding:2px 4px;flex-shrink:0}
+  .folder-head:hover .folder-add,.folder-head:hover .folder-rename,.folder-head:hover .folder-del{opacity:1}
+  .folder-add:hover{color:var(--accent)}
+  .folder-rename:hover{color:var(--accent)}
+  .folder-del:hover{color:var(--danger)}
+  .folder-body{padding-left:14px}
+  .folder.collapsed .folder-body{display:none}
+  .folder-edit{border:1px solid var(--accent);border-radius:4px;padding:2px 6px;font-size:13px;width:100%;outline:none;background:var(--input-bg);color:var(--text)}
+  .group-label{font-size:11px;color:var(--muted);padding:8px 10px 4px;text-transform:uppercase;letter-spacing:.5px;display:flex;align-items:center;gap:6px}
+  .group-label .group-toggle{margin-left:auto;font-size:11px;color:var(--accent);cursor:pointer;letter-spacing:0}
+  .group-label .group-toggle:hover{text-decoration:underline}
+  .conv{padding:9px 10px;border-radius:8px;display:flex;align-items:center;gap:6px;cursor:pointer;margin-bottom:2px;position:relative}
+  .conv:hover{background:var(--hover)}
+  .conv.active{background:var(--accent-soft)}
+  .conv.pinned .conv-title::before{content:"📌 ";font-size:11px}
+  .conv.dragging{opacity:.4}
+  .conv.drop-before{box-shadow:0 -2px 0 var(--accent)}
+  .conv.drop-after{box-shadow:0 2px 0 var(--accent)}
+  .folder.drop-into,.folder-body.drop-into{outline:2px dashed var(--accent);outline-offset:-2px}
+  .conv-title{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;cursor:default}
+  .conv-rename,.conv-del{opacity:0;color:var(--muted);font-size:13px;line-height:1;padding:2px 4px;flex-shrink:0}
+  .conv:hover .conv-rename,.conv:hover .conv-del{opacity:1}
+  .conv-rename:hover{color:var(--accent)}
+  .conv-del:hover{color:var(--danger)}
+  .conv-edit{border:1px solid var(--accent);border-radius:4px;padding:2px 6px;font-size:13px;width:100%;outline:none}
+  .side-foot{padding:10px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+  /* 左下角语音工具区 */
+  .voice-dock{padding:10px 10px 6px;border-top:1px solid var(--line);margin-top:auto}
+  .voice-dock-title{font-size:11px;color:var(--muted);padding:0 4px 6px}
+  .voice-dock-item{display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;margin-bottom:5px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--text);font-size:12px;cursor:pointer;text-align:left}
+  .voice-dock-item:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+  .voice-dock-item svg{flex-shrink:0;color:var(--accent)}
+  .voice-dock-item.on{background:var(--danger,#d9534f);border-color:var(--danger,#d9534f);color:#fff}
+  .voice-dock-item.on svg{color:#fff}
+
+  #main{flex:1;display:flex;flex-direction:column;height:100%;min-width:0}
+  #topbar{height:52px;flex-shrink:0;border-bottom:1px solid var(--line);background:var(--panel);display:flex;align-items:center;padding:0 18px;gap:10px}
+  #topbar .title{font-weight:600;font-size:14px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+  #topbar .title:hover{color:var(--accent)}
+  .role-chip{background:var(--accent-soft);color:var(--accent);border-radius:20px;padding:3px 12px;font-size:12px;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .model-chip{border:1px solid var(--line);border-radius:20px;padding:3px 12px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap}
+  .model-chip:hover{border-color:var(--accent);color:var(--accent)}
+  .icon-btn{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--muted)}
+  .icon-btn:hover{background:var(--icon-hover);color:var(--text)}
+
+  #ctxbar{height:30px;flex-shrink:0;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 18px;gap:10px;font-size:12px;color:var(--muted)}
+  .ctx-track{flex:1;max-width:420px;height:6px;background:var(--muted);border-radius:3px;overflow:hidden}
+  .ctx-fill{height:100%;width:0%;background:var(--ok);border-radius:3px;transition:width .3s,background .3s}
+  .ctx-fill.mid{background:var(--warn)}
+  .ctx-fill.high{background:var(--danger)}
+  .ctx-num{font-variant-numeric:tabular-nums;min-width:96px;text-align:right}
+  .compact-btn{border:1px solid var(--line);border-radius:6px;padding:2px 10px;font-size:12px;color:var(--muted)}
+  .compact-btn:hover{border-color:var(--accent);color:var(--accent)}
+  .compact-btn:disabled{opacity:.4;cursor:default}
+
+  #messages{flex:1;overflow-y:auto;padding:24px 0}
+  .msg{display:flex;flex-wrap:wrap;margin-bottom:22px;padding:0 24px;gap:12px}
+  .msg>.kb-ref{flex-basis:100%;margin-left:42px;margin-top:-8px}
+  .msg.user{flex-direction:row-reverse}
+  .avatar{width:30px;height:30px;border-radius:8px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:var(--bubble-user-text);background:var(--muted);overflow:hidden}
+  .avatar img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
+  .avatar-pick{cursor:pointer;transition:transform .12s}
+  .avatar-pick:hover{transform:scale(1.08);box-shadow:0 0 0 2px var(--accent-soft)}
+  .msg.user .avatar{background:var(--accent)}
+  #avatar-menu{position:fixed;z-index:70;display:none;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px var(--shadow);padding:8px}
+  #avatar-menu.show{display:grid;grid-template-columns:repeat(7,48px);gap:8px}
+  .av-opt{width:48px;height:48px;padding:2px;border:2px solid transparent;border-radius:11px;background:var(--hover);cursor:pointer}
+  .av-opt:hover{border-color:var(--accent)}
+  .av-opt.on{border-color:var(--accent);background:var(--accent-soft)}
+  .av-opt img{width:100%;height:100%;object-fit:cover;border-radius:8px;display:block}
+  .bubble{max-width:min(720px,74%);padding:10px 14px;border-radius:var(--radius);background:var(--bubble-ai);border:1px solid var(--line);white-space:pre-wrap;word-break:break-word}
+  .msg.user .bubble{background:var(--bubble-user);color:var(--bubble-user-text);border-color:var(--bubble-user)}
+  .msg.quoted .bubble{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+  .msg-quote{flex-basis:100%;margin:2px 0 2px 42px;padding:4px 9px;background:var(--accent-soft);border-left:2px solid var(--accent);border-radius:6px;font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px}
+  .msg.user .msg-quote{margin-left:auto;margin-right:0;max-width:70%}
+  .msg.assistant .msg-quote{max-width:70%}
+  .msg-quote .mq-head{font-size:11px;color:var(--accent);flex-shrink:0;white-space:nowrap}
+  .msg-quote .mq-body{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;opacity:.85}
+  .msg.system-note{justify-content:center}
+  .msg.system-note .bubble{background:transparent;border:1px dashed var(--line);color:var(--muted);font-size:12px;max-width:80%;text-align:center}
+  .think-btn.on{background:var(--accent);color:var(--bubble-user-text);border-color:var(--accent)}
+  .msg-thinking{flex-basis:100%;margin:2px 0 4px 42px;padding:8px 11px;border-left:2px solid var(--accent);background:var(--accent-soft);border-radius:6px;font-size:12px;color:var(--muted);line-height:1.6;white-space:pre-wrap;word-break:break-word;max-height:180px;overflow-y:auto}
+  .msg-thinking .th-head{font-size:11px;color:var(--accent);margin-bottom:4px;cursor:pointer;user-select:none}
+  .msg-thinking .th-body.collapsed{display:none}
+  .msg.streaming .bubble::after{content:"▍";animation:blink 1s steps(2) infinite}
+  @keyframes blink{50%{opacity:0}}
+
+  #quote-bar{display:none;margin:0 24px 8px;padding:8px 12px;background:var(--accent-soft);border-left:3px solid var(--accent);border-radius:6px;font-size:12px;color:var(--text)}
+  #quote-bar.show{display:block}
+  #quote-bar .qhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+  #quote-bar .qtext{flex:1;white-space:pre-wrap;word-break:break-word;color:var(--muted);max-height:96px;overflow-y:auto;line-height:1.5}
+  #quote-bar .qclose{cursor:pointer;color:var(--muted);font-size:15px;padding:0 4px}
+  #quote-bar .qclose:hover{color:var(--danger)}
+
+  #kb-bar{margin:0 24px 8px;padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px;cursor:pointer;transition:all .15s;user-select:none}
+  #kb-bar:hover{border-color:var(--accent)}
+  #kb-bar.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+  #kb-bar .kb-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex-shrink:0}
+  #kb-bar.on .kb-dot{background:var(--accent)}
+  #kb-bar .kb-label{flex:1}
+  #kb-bar .kb-manage{font-size:11px;opacity:.7}
+  #kb-bar .kb-toggle{width:30px;height:17px;border-radius:9px;background:var(--line);position:relative;flex-shrink:0;transition:background .15s}
+  #kb-bar .kb-toggle::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:left .15s}
+  #kb-bar.on .kb-toggle{background:var(--accent)}
+  #kb-bar.on .kb-toggle::after{left:15px}
+
+  #ctx-menu,#conv-menu{display:none;position:absolute;z-index:40;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px;min-width:120px;box-shadow:0 4px 16px var(--shadow)}
+  #ctx-menu.show,#conv-menu.show{display:block}
+  #conv-menu{min-width:130px}
+  #ctx-menu .mi,#conv-menu .mi{padding:7px 12px;font-size:13px;border-radius:6px;cursor:pointer;white-space:nowrap}
+  #ctx-menu .mi:hover,#conv-menu .mi:hover{background:var(--muted)}
+  #ctx-menu .mi.danger:hover,#conv-menu .mi.danger:hover{background:var(--danger-soft);color:var(--danger)}
+  #ctx-menu .mi[data-act=copy]{font-weight:500}
+  #theme-menu{display:none;position:absolute;z-index:40;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px;min-width:110px;box-shadow:0 4px 16px var(--shadow)}
+  #theme-menu.show{display:block}
+  #theme-menu .mi{padding:7px 12px;font-size:13px;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:8px}
+  #theme-menu .mi:hover{background:var(--hover)}
+  #theme-menu .mi.on{color:var(--accent);font-weight:500}
+
+  #kb-overlay{position:absolute;inset:0;background:var(--overlay);opacity:0;pointer-events:none;transition:opacity .2s;z-index:12}
+  #kb-overlay.show{opacity:1;pointer-events:auto}
+  #kb-drawer{position:absolute;top:0;right:0;bottom:0;width:400px;background:var(--panel);border-left:1px solid var(--line);transform:translateX(100%);transition:transform .22s;z-index:13;display:flex;flex-direction:column}
+  #kb-drawer.show{transform:none}
+  .kb-drop{border:2px dashed var(--line);border-radius:var(--border-radius-lg);padding:24px;text-align:center;color:var(--muted);font-size:13px;cursor:pointer;transition:all .2s}
+  .kb-drop:hover,.kb-drop.drag{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+  .kb-doc{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font-size:13px}
+  .kb-doc .kb-name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kb-doc .kb-meta{font-size:11px;color:var(--muted)}
+  .kb-doc .kb-del{color:var(--muted);cursor:pointer;padding:0 4px}
+  .kb-doc .kb-del:hover{color:var(--danger)}
+  .kb-switch{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--muted);border-radius:8px;font-size:13px}
+  .kb-switch input{width:16px;height:16px;accent-color:var(--accent)}
+  .kb-ref{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px;font-size:12px;color:var(--muted)}
+  .kb-ref .r{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:4px;padding:1px 6px;margin:2px 4px 2px 0;font-size:11px}
+
+  #composer{padding:12px 24px 20px;background:var(--bg)}
+  .composer-box{background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;align-items:flex-end;padding:8px 8px 8px 14px;gap:8px}
+  .composer-box:focus-within{border-color:var(--accent)}
+  #input{flex:1;resize:none;border:none;outline:none;background:transparent;max-height:160px;min-height:24px;line-height:1.5;padding:4px 0}
+  #send{background:var(--accent);color:var(--bubble-user-text);border-radius:8px;padding:7px 16px;font-size:13px;flex-shrink:0}
+  #send:disabled{opacity:.45;cursor:default}
+  #send.stop{background:var(--danger);color:#fff}
+  #send.stop:hover{opacity:.88}
+  .img-btn{flex-shrink:0;width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--muted);border:1px solid var(--line);margin-bottom:2px}
+  .img-btn:hover{border-color:var(--accent);color:var(--accent)}
+  .img-btn.rec{background:var(--danger,#d9534f);border-color:var(--danger,#d9534f);color:#fff;animation:recpulse 1s ease-in-out infinite}
+  .img-btn.busy{animation:recpulse 1s ease-in-out infinite}
+  .img-btn svg{display:block}
+  @keyframes recpulse{50%{opacity:.55}}
+  /* 麦克风设备选择 */
+  .mic-wrap{display:flex;align-items:center;flex-shrink:0;margin-bottom:2px}
+  .mic-wrap .img-btn{margin-bottom:0;border-radius:8px 0 0 8px;border-right:none}
+  #mic-device-btn{width:16px;height:30px;border:1px solid var(--line);border-radius:0 8px 8px 0;color:var(--muted);font-size:9px;display:flex;align-items:center;justify-content:center;padding:0}
+  #mic-device-btn:hover{border-color:var(--accent);color:var(--accent)}
+  #mic-device-menu{position:absolute;z-index:60;display:none;min-width:220px;max-width:320px;max-height:60vh;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 30px var(--shadow);padding:5px}
+  #mic-device-menu.show{display:block}
+  .mic-dev{padding:7px 10px;font-size:12px;border-radius:6px;cursor:pointer;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mic-dev:hover{background:var(--accent-soft)}
+  .mic-dev.on{color:var(--accent);font-weight:500}
+  .mic-dev.on::before{content:"✓ ";}
+  /* 语音模块 */
+  #voice-modal,#live-modal,#qq-modal{position:absolute;inset:0;background:var(--overlay);display:none;align-items:center;justify-content:center;z-index:26}
+  #voice-modal.show,#live-modal.show,#qq-modal.show{display:flex}
+  .voice-dialog{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:640px;max-width:92vw;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 8px 30px var(--shadow)}
+  .voice-dialog .tool-head{flex-shrink:0}
+  .voice-scroll{overflow-y:auto;flex:1;min-height:0}
+  .voice-sec{padding:16px 20px;border-bottom:1px solid var(--line)}
+  .voice-sec h4{font-size:13px;margin-bottom:10px;color:var(--text)}
+  .voice-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .voice-row label{font-size:12px;color:var(--muted)}
+  .voice-row select{border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:var(--input-bg);color:var(--text);font-size:12px}
+  .voice-btn{border:1px solid var(--line);border-radius:8px;padding:7px 14px;font-size:12px;background:var(--panel);color:var(--text)}
+  .voice-btn:hover{border-color:var(--accent);color:var(--accent)}
+  .voice-btn.primary{background:var(--accent);color:var(--bubble-user-text);border-color:var(--accent)}
+  .voice-btn.small{padding:5px 9px;font-size:11px}
+  .voice-btn.on{background:var(--danger,#d9534f);border-color:var(--danger,#d9534f);color:#fff}
+  .voice-drop{border:1.5px dashed var(--line);border-radius:10px;padding:20px;text-align:center;font-size:13px;color:var(--muted);cursor:pointer;margin-top:8px}
+  .voice-drop:hover{border-color:var(--accent);color:var(--accent)}
+  #voice-status{font-size:12px;color:var(--accent);margin:8px 0}
+  .voice-result-box{white-space:pre-wrap;word-break:break-word;border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--bg);font-size:14px;line-height:1.7;min-height:80px;max-height:220px;overflow-y:auto}
+  #voice-result-trans{border-color:var(--accent);min-height:60px;font-size:13px}
+  .voice-result-label{font-size:11px;color:var(--muted);margin:8px 0 3px}
+  .voice-hint{font-size:11px;color:var(--muted);line-height:1.6;margin-top:8px}
+  /* QQ 管理界面 */
+  .qq-tabs{display:flex;gap:4px;padding:0 20px 10px;border-bottom:1px solid var(--line)}
+  .qq-tab{padding:7px 14px;border:none;background:transparent;color:var(--muted);font-size:12px;cursor:pointer;border-radius:7px}
+  .qq-tab.active{background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .qq-pane{display:none;padding:16px 20px;overflow-y:auto;max-height:62vh}
+  .qq-pane.active{display:block}
+  .qq-stat{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;font-size:13px}
+  .qq-stat .dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex-shrink:0}
+  .qq-stat .dot.on{background:#4caf50;box-shadow:0 0 6px #4caf5088}
+  .qq-stat .dot.off{background:#e57373}
+  .qq-stat .val{margin-left:auto;color:var(--muted);font-size:11px}
+  .qq-field{display:flex;align-items:center;gap:10px;margin-bottom:11px;font-size:12px}
+  .qq-field label{width:110px;color:var(--muted);flex-shrink:0}
+  .qq-field input[type=range]{flex:1;accent-color:var(--accent)}
+  .qq-field input[type=number],.qq-field input[type=text],.qq-field select{flex:1;border:1px solid var(--line);border-radius:7px;padding:6px 9px;background:var(--input-bg);color:var(--text);font-size:12px;min-width:0}
+  .qq-field .num{width:48px;text-align:right;color:var(--accent);font-variant-numeric:tabular-nums}
+  .qq-log{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font-family:monospace;font-size:11px;line-height:1.6;max-height:340px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;color:var(--text)}
+  .qq-mem-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;margin-bottom:6px;font-size:12px}
+  .qq-mem-item .k{font-weight:600;color:var(--accent)}
+  .qq-mem-item .t{margin-left:auto;color:var(--muted);font-size:11px}
+  .qq-btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .voice-check{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--text);cursor:pointer;user-select:none}
+  .voice-check input{width:15px;height:15px;accent-color:var(--accent);cursor:pointer}
+  /* 转录任务列表 */
+  #voice-tasks{display:none;margin:8px 0;max-height:150px;overflow-y:auto}
+  #voice-tasks.show{display:block}
+  .voice-task{display:flex;align-items:center;gap:8px;padding:6px 9px;margin-bottom:4px;border:1px solid var(--line);border-radius:7px;font-size:12px;background:var(--bg)}
+  .voice-task .vt-name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+  .voice-task .vt-state{font-size:11px;color:var(--muted);flex-shrink:0}
+  .voice-task.active .vt-state{color:var(--accent)}
+  .voice-task.done .vt-state{color:#2e9e6b}
+  .voice-task.cancelled .vt-state{color:var(--muted)}
+  .voice-task .vt-cancel{width:20px;height:20px;flex-shrink:0;border-radius:5px;color:var(--muted);display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1}
+  .voice-task .vt-cancel:hover{background:var(--danger,#d9534f);color:#fff}
+  #img-preview{display:none;flex-wrap:wrap;gap:8px;margin:0 24px 8px}
+  #img-preview.show{display:flex}
+  .img-thumb{position:relative;width:72px;height:72px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+  .img-thumb img{width:100%;height:100%;object-fit:cover}
+  .img-thumb .ix{position:absolute;top:2px;right:2px;background:rgba(0,0,0,.6);color:#fff;border-radius:50%;width:18px;height:18px;display:flex;align-items:center;justify-content:center;font-size:12px;cursor:pointer}
+  .msg .bubble img{max-width:100%;max-height:320px;border-radius:8px;display:block;margin-bottom:6px;cursor:zoom-in}
+  .vision-thinking{color:var(--muted);font-size:12px;font-style:italic;opacity:.75;animation:vpulse 1.4s ease-in-out infinite}
+  .vision-thinking::before{content:"◉ ";color:var(--accent)}
+  @keyframes vpulse{0%,100%{opacity:.4}50%{opacity:.85}}
+  .msg.streaming .bubble:empty,.msg.streaming .bubble:has(.vision-thinking){min-width:32px}
+  .hint{text-align:center;color:var(--muted);font-size:11px;margin-top:8px}
+
+  #overlay{position:absolute;inset:0;background:var(--overlay);opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
+  #overlay.show{opacity:1;pointer-events:auto}
+  #drawer{position:absolute;top:0;right:0;bottom:0;width:380px;background:var(--panel);border-left:1px solid var(--line);transform:translateX(100%);transition:transform .22s;z-index:11;display:flex;flex-direction:column}
+  #drawer.show{transform:none}
+  .drawer-head{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  .drawer-head h2{font-size:15px;font-weight:600}
+  .drawer-body{flex:1;overflow-y:auto;padding:20px}
+  .sec{margin-bottom:26px}
+  .sec h3{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:13px;margin-bottom:6px}
+  .field .val{float:right;color:var(--accent);font-variant-numeric:tabular-nums}
+  select,input[type=text],textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--input-bg);color:var(--text);outline:none}
+  select:focus,input[type=text]:focus,textarea:focus{border-color:var(--accent)}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  textarea{resize:vertical;min-height:80px;line-height:1.5}
+  .role-presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;max-height:66px;overflow:hidden;align-items:flex-start}
+  .role-presets.expanded{max-height:none}
+  .preset-wrap{position:relative;display:inline-flex;align-items:center}
+  .preset{border:1px solid var(--line);border-radius:16px;padding:4px 22px 4px 10px;font-size:12px;color:var(--muted);max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .preset.preset-fixed{padding-right:10px}
+  .preset:hover{border-color:var(--accent);color:var(--accent)}
+  .preset.on{background:var(--accent);color:var(--bubble-user-text);border-color:var(--accent)}
+  .preset-del{position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:12px;line-height:1;color:var(--muted);padding:2px;border-radius:50%;opacity:.55}
+  .preset-del:hover{color:var(--danger);opacity:1;background:var(--danger-soft)}
+  .preset-add{border:1px dashed var(--accent);border-radius:16px;padding:4px 10px;font-size:12px;color:var(--accent);background:transparent}
+  .preset-add:hover{background:var(--accent-soft)}
+  .presets-more{font-size:11px;color:var(--accent);cursor:pointer;padding:2px 0;margin-bottom:10px;display:inline-block}
+  .presets-more:hover{text-decoration:underline}
+  .drawer-foot{padding:14px 20px;border-top:1px solid var(--line)}
+  .save-btn{width:100%;background:var(--accent);color:var(--bubble-user-text);border-radius:8px;padding:10px;font-size:14px}
+  .empty{color:var(--muted);text-align:center;margin-top:120px;font-size:14px}
+
+  #modal{position:absolute;inset:0;background:var(--overlay);display:none;align-items:center;justify-content:center;z-index:20}
+  #modal.show{display:flex}
+  .dialog{background:var(--panel);border-radius:14px;border:1px solid var(--line);width:420px;max-width:90vw;max-height:85vh;overflow-y:auto;padding:24px;box-shadow:0 8px 30px var(--shadow)}
+  .dialog h3{font-size:16px;font-weight:600;margin-bottom:10px}
+  .dialog p{font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:20px}
+  .dialog-btns{display:flex;gap:10px;justify-content:flex-end}
+  .dialog-btns button{border-radius:8px;padding:8px 18px;font-size:13px;border:1px solid var(--line)}
+
+  #tool-modal{position:absolute;inset:0;background:var(--overlay);display:none;align-items:center;justify-content:center;z-index:25}
+  #tool-modal.show{display:flex}
+  .tool-dialog{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:620px;max-width:92vw;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 8px 30px var(--shadow)}
+  .tool-head{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  .tool-head h3{font-size:15px;font-weight:600}
+  .tool-body{padding:18px 20px;overflow-y:auto}
+  .tool-modes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;align-items:flex-start}
+  .tool-trans{position:relative}
+  .tool-trans-btn{min-width:96px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .tool-trans-btn.on{background:var(--accent);border-color:var(--accent);color:var(--bubble-user-text)}
+  .caret{font-size:10px;opacity:.75;transition:transform .15s}
+  .tool-trans.open .caret{transform:rotate(180deg)}
+  .tool-trans-menu{display:none;position:absolute;top:calc(100% + 4px);left:0;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:4px;min-width:130px;box-shadow:0 6px 20px var(--shadow)}
+  .tool-trans.open .tool-trans-menu{display:block}
+  .tool-trans-menu .tool-mode{display:block;width:100%;text-align:left;border-radius:6px;border:none;background:transparent}
+  .tool-mode{border:1px solid var(--line);border-radius:7px;padding:5px 12px;font-size:12px;color:var(--muted)}
+  .tool-mode:hover{border-color:var(--accent);color:var(--accent)}
+  .tool-mode.on{background:var(--accent);border-color:var(--accent);color:var(--bubble-user-text)}
+  #tool-input{width:100%;min-height:110px;max-height:260px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--input-bg);color:var(--text);font-size:14px;line-height:1.6;outline:none}
+  #tool-input:focus{border-color:var(--accent)}
+  .tool-actions{display:flex;align-items:center;gap:12px;margin:12px 0}
+  .tool-run{background:var(--accent);color:var(--bubble-user-text);border-radius:8px;padding:8px 18px;font-size:13px;flex-shrink:0}
+  .tool-run:disabled{opacity:.45;cursor:default}
+  .tool-status{font-size:12px;color:var(--muted)}
+  #tool-result-wrap{display:none}
+  #tool-result-wrap.show{display:block}
+  .tool-result-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);margin-bottom:6px}
+  .tool-copy{cursor:pointer;color:var(--accent)}
+  #tool-result{white-space:pre-wrap;word-break:break-word;border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--bg);font-size:14px;line-height:1.7;min-height:60px;max-height:280px;overflow-y:auto}
+  .dict-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  .dict-word{font-size:19px;font-weight:600;color:var(--text)}
+  .dict-ph{font-size:13px;color:var(--accent);font-family:var(--font-mono)}
+  .dict-sec{padding:9px 0 0}
+  .dict-sec+.dict-sec{border-top:1px dashed var(--line);margin-top:9px}
+  .dict-label{font-size:11px;color:var(--muted);margin-bottom:4px}
+  .dict-mean-row{display:flex;gap:9px;align-items:baseline;line-height:1.55}
+  .dict-pos{display:inline-block;min-width:38px;font-size:12px;font-style:italic;color:var(--accent);background:var(--accent-soft);border-radius:4px;padding:0 5px;text-align:center;flex-shrink:0}
+  .dict-pair{display:flex;gap:10px;line-height:1.55;font-size:13px}
+  .dict-en{color:var(--text)}
+  .dict-zh{color:var(--muted)}
+  .dict-example{margin-bottom:6px;line-height:1.5}
+  .dict-example .dict-en{font-size:13px}
+  .dict-example .dict-zh{font-size:12px}
+  .tool-foot{padding:12px 20px;border-top:1px solid var(--line);display:flex;justify-content:flex-end}
+  .tool-use{border:1px solid var(--line);border-radius:8px;padding:7px 14px;font-size:12px;color:var(--muted)}
+  .tool-use:hover{border-color:var(--accent);color:var(--accent)}
+  .btn-danger{background:var(--danger);color:var(--bubble-user-text);border-color:var(--danger)!important}
+  .btn-ghost:hover{background:var(--icon-hover)}
+  .toast{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);background:var(--toast-bg);color:var(--toast-text);padding:9px 18px;border-radius:20px;font-size:13px;opacity:0;transition:opacity .25s;z-index:30;pointer-events:none}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <div class="side-head">
+    <div class="brand">柚<span>盒</span></div>
+    <div class="side-actions">
+      <button class="new-chat ghost" id="new-folder" title="新建文件夹">+ 文件夹</button>
+      <button class="new-chat" id="new-chat" title="新建对话">+ 对话</button>
+    </div>
+  </div>
+  <div id="batch-bar">
+    <span id="batch-count">已选 0 个</span>
+    <button id="batch-move" title="批量移动到文件夹">移动</button>
+    <button id="batch-del" title="批量删除">删除</button>
+    <button id="batch-cancel" title="退出多选">取消</button>
+  </div>
+  <div id="conv-list"></div>
+  <div class="voice-dock">
+    <div class="voice-dock-title">语音工具</div>
+    <button class="voice-dock-item" id="voice-btn" title="音频转录 / 实时翻译字幕">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0-10a6 6 0 0 0-6 6v4a6 6 0 0 0 12 0v-4a6 6 0 0 0-6-6z"/><path d="M11 20h2v3h-2z"/></svg>
+      <span>转录与字幕</span>
+    </button>
+    <button class="voice-dock-item" id="live-btn" title="打开实时字幕设置窗口">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm0 2v10h16V7H4zm3 2h10v2H7V9zm0 4h7v2H7v-2z"/></svg>
+      <span id="live-btn-label">实时字幕</span>
+    </button>
+    <button class="voice-dock-item" id="qq-btn" title="QQ 机器人管理">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2C7.5 2 4 5.3 4 9.5c0 1.6.5 3 1.4 4.3-.3 1.6-1 3.1-1.9 4.3 1.9-.3 3.4-1 4.5-2 .5.2 1.3.4 2 .4h4c.7 0 1.5-.2 2-.4 1.1 1 2.6 1.7 4.5 2-.9-1.2-1.6-2.7-1.9-4.3.9-1.3 1.4-2.7 1.4-4.3C20 5.3 16.5 2 12 2zM9 11a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm6 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>
+      <span>QQ 机器人</span>
+      <span id="qq-dot" style="margin-left:auto;width:7px;height:7px;border-radius:50%;background:var(--muted);flex-shrink:0"></span>
+    </button>
+  </div>
+  <div class="side-foot" id="status">● 正在连接…</div>
+</div>
+<div id="sidebar-resizer" title="拖动调整侧边栏宽度"></div>
+
+<div id="main">
+  <div id="topbar">
+    <div class="title" id="conv-title" title="点击重命名">新对话</div>
+    <div class="role-chip" id="role-chip">默认助手</div>
+    <div class="model-chip" id="model-chip">qwen2.5:7b</div>
+    <button class="icon-btn think-btn" id="think-btn" title="思考模式：关（点开启）" style="display:none">💡</button>
+    <button class="icon-btn" id="kb-btn" title="知识库">▤</button>
+    <button class="icon-btn" id="theme-btn" title="切换主题">◐</button>
+    <button class="icon-btn" id="settings-btn" title="设置">⚙</button>
+  </div>
+  <div id="ctxbar">
+    <span>上下文</span>
+    <div class="ctx-track"><div class="ctx-fill" id="ctx-fill"></div></div>
+    <span class="ctx-num" id="ctx-num">0 / 4096</span>
+    <button class="compact-btn" id="compact-btn" title="压缩历史对话以释放上下文">压缩上下文</button>
+  </div>
+  <div id="messages"></div>
+  <div id="quote-bar">
+    <div class="qhead">
+      <span style="font-weight:600;color:var(--accent)">↳ 引用消息</span>
+      <span class="qclose" id="quote-close" title="取消引用">✕</span>
+    </div>
+    <div class="qtext" id="quote-text"></div>
+  </div>
+  <div id="kb-bar" title="点击开关当前对话的知识库；点右侧管理文档">
+    <span class="kb-dot"></span>
+    <span class="kb-label" id="kb-bar-label">知识库：当前对话未启用</span>
+    <span class="kb-manage" id="kb-manage">管理 ▸</span>
+    <span class="kb-toggle"></span>
+  </div>
+  <div id="img-preview"></div>
+  <div id="composer">
+    <div class="composer-box">
+      <button class="img-btn" id="img-btn" title="添加图片（也可直接粘贴或拖拽）">▣</button>
+      <div class="mic-wrap">
+        <button class="img-btn" id="mic-btn" title="语音输入：点一下开始说话，再点结束">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-label="麦克风">
+            <path d="M12 15c1.66 0 3-1.34 3-3V6c0-1.66-1.34-3-3-3S9 4.34 9 6v6c0 1.66 1.34 3 3 3z"/>
+            <path d="M17.3 12c0 2.9-2.4 5.3-5.3 5.3S6.7 14.9 6.7 12H5c0 3.5 2.7 6.4 6 6.9V22h2v-3.1c3.3-.5 6-3.4 6-6.9h-1.7z"/>
+          </svg>
+        </button>
+        <button id="mic-device-btn" title="选择麦克风设备">▲</button>
+      </div>
+      <button class="img-btn" id="tool-btn" title="文本工具：翻译 / 润色 / 改写">✎</button>
+      <textarea id="input" rows="1" placeholder="输入消息，Enter 发送，Shift+Enter 换行（可粘贴图片）"></textarea>
+      <button id="send">发送</button>
+    </div>
+    <div class="hint">所有内容在本地运行，数据不会离开这台电脑</div>
+  </div>
+</div>
+
+<div id="overlay"></div>
+<div id="drawer">
+  <div class="drawer-head">
+    <h2>设置</h2>
+    <button class="icon-btn" id="drawer-close">✕</button>
+  </div>
+  <div class="drawer-body">
+    <div class="sec">
+      <h3>模型</h3>
+      <div class="field">
+        <label>使用的模型（切换后立即生效）</label>
+        <select id="cfg-model"></select>
+      </div>
+    </div>
+    <div class="sec">
+      <h3>角色 / 说话风格</h3>
+      <div class="role-presets" id="presets"></div>
+      <span class="presets-more" id="presets-more"></span>
+      <div class="field">
+        <label>角色名称</label>
+        <input type="text" id="cfg-role-name" placeholder="例如：毒舌编剧">
+      </div>
+      <div class="field">
+        <label>角色设定（系统提示词）</label>
+        <textarea id="cfg-system" placeholder="描述这个角色的说话方式和身份…"></textarea>
+      </div>
+      <p style="font-size:12px;color:var(--muted);line-height:1.5">选择预设或直接修改后，点底部保存。设置只影响当前对话。<button id="tip-btn" style="color:var(--accent);font-size:12px;text-decoration:underline;padding:0">为什么还是 AI 味？看提示词攻略</button></p>
+    </div>
+    <div class="sec">
+      <h3>生成参数</h3>
+      <div class="field">
+        <label>随机性（温度）<span class="val" id="v-temp"></span></label>
+        <input type="range" id="cfg-temp" min="0" max="2" step="0.1">
+      </div>
+      <div class="field">
+        <label>核采样 top_p <span class="val" id="v-topp"></span></label>
+        <input type="range" id="cfg-topp" min="0" max="1" step="0.05">
+      </div>
+      <div class="field">
+        <label>上下文长度 <span class="val" id="v-ctx"></span></label>
+        <input type="range" id="cfg-ctx" min="2048" max="32768" step="1024">
+      </div>
+      <div class="field">
+        <label>自动压缩阈值 <span class="val" id="v-threshold"></span></label>
+        <input type="range" id="cfg-threshold" min="0.5" max="0.95" step="0.05">
+      </div>
+      <div class="field">
+        <label>重复惩罚 <span class="val" id="v-repeat"></span></label>
+        <input type="range" id="cfg-repeat" min="1" max="1.5" step="0.05">
+      </div>
+    </div>
+  </div>
+  <div class="drawer-foot">
+    <button class="save-btn" id="save-btn">保存设置</button>
+  </div>
+</div>
+
+<div id="modal">
+  <div class="dialog">
+    <h3 id="modal-title">确认</h3>
+    <p id="modal-msg"></p>
+    <div class="dialog-btns">
+      <button class="btn-ghost" id="modal-cancel">取消</button>
+      <button class="btn-danger" id="modal-ok">确认</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<div id="ctx-menu">
+  <div class="mi" data-act="copy">复制文字</div>
+  <div class="mi" data-act="quote">引用追问</div>
+  <div class="mi" data-act="tool">用文本工具处理</div>
+  <div class="mi danger" data-act="delete">撤回这轮对话</div>
+</div>
+
+<div id="conv-menu">
+  <div class="mi" data-act="pin">置顶</div>
+  <div class="mi" data-act="rename">重命名</div>
+  <div class="mi" data-act="move">移到文件夹…</div>
+  <div class="mi danger" data-act="delete">删除对话</div>
+</div>
+
+<div id="tool-modal">
+  <div class="tool-dialog">
+    <div class="tool-head">
+      <h3>文本工具 <span style="font-size:11px;color:var(--muted);font-weight:400">翻译 · 润色 · 改写</span></h3>
+      <button class="icon-btn" id="tool-close">✕</button>
+    </div>
+    <div class="tool-body">
+      <div class="tool-modes" id="tool-modes">
+        <div class="tool-trans" id="tool-trans">
+          <button class="tool-mode tool-trans-btn" id="tool-trans-btn">英 → 中 <span class="caret">▾</span></button>
+          <div class="tool-trans-menu" id="tool-trans-menu"></div>
+        </div>
+        <button class="tool-mode" data-mode="polish">润色</button>
+        <button class="tool-mode" data-mode="concise">精简</button>
+        <button class="tool-mode" data-mode="formal">改正式</button>
+        <button class="tool-mode" data-mode="casual">改口语</button>
+      </div>
+      <textarea id="tool-input" placeholder="在这里粘贴或输入要处理的文字…"></textarea>
+      <div class="tool-actions">
+        <button class="tool-run" id="tool-run">开始处理</button>
+        <span class="tool-status" id="tool-status"></span>
+      </div>
+      <div id="tool-result-wrap">
+        <div class="tool-result-head">
+          <span>结果</span>
+          <span class="tool-copy" id="tool-copy" title="复制结果">复制</span>
+        </div>
+        <div id="tool-result"></div>
+      </div>
+    </div>
+    <div class="tool-foot">
+      <button class="tool-use" id="tool-use">填入输入框，作为我的下一条消息</button>
+    </div>
+  </div>
+</div>
+
+<div id="voice-modal">
+  <div class="voice-dialog">
+    <div class="tool-head">
+      <h3>语音工具 · 转录与实时字幕</h3>
+      <button class="icon-btn" id="voice-close">✕</button>
+    </div>
+    <div class="voice-scroll">
+    <div class="voice-sec">
+      <h4>音频 / 视频转录</h4>
+      <div class="voice-row">
+        <label>转录模型</label>
+        <select id="voice-engine" title="Whisper 更准确；sherpa 更快，分句更细">
+          <option value="whisper">Whisper（准确）</option>
+          <option value="sherpa">sherpa（快速）</option>
+        </select>
+        <label>识别语言</label>
+        <select id="voice-lang">
+          <option value="auto">自动检测</option>
+          <option value="zh">中文</option>
+          <option value="ja">日语</option>
+          <option value="en">英语</option>
+          <option value="ko">韩语</option>
+        </select>
+        <button class="voice-btn" id="voice-file-btn">选择文件</button>
+      </div>
+      <div class="voice-drop" id="voice-drop">点击选择，或把音频/视频文件拖到这里<br><span style="font-size:11px">支持 mp3 / wav / m4a / mp4 / webm 等</span></div>
+      <input type="file" id="voice-file" multiple accept="audio/*,video/*" style="display:none">
+      <div id="voice-status"></div>
+      <div id="voice-tasks"></div>
+      <div class="voice-result-label">原文（转录结果）</div>
+      <div id="voice-result" class="voice-result-box"></div>
+      <div class="voice-row" style="margin-top:6px">
+        <button class="voice-btn small" id="voice-copy">复制原文</button>
+        <button class="voice-btn small primary" id="voice-use">填入原文</button>
+      </div>
+      <div class="voice-result-label">译文（翻译结果）</div>
+      <div id="voice-result-trans" class="voice-result-box"></div>
+      <div class="voice-row" style="margin-top:6px">
+        <button class="voice-btn small" id="trans-copy">复制译文</button>
+        <button class="voice-btn small primary" id="trans-use">填入译文</button>
+        <button class="voice-btn small" id="voice-clear" style="margin-left:auto">清空</button>
+      </div>
+      <div class="voice-row" style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
+        <label>导出文件</label>
+      </div>
+      <div id="voice-export-list" style="max-height:110px;overflow-y:auto;margin:4px 0 8px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;font-size:12px"></div>
+      <div class="voice-row">
+        <label>翻译成</label>
+        <select id="trans-target">
+          <option value="中文">中文</option>
+          <option value="英语">英语</option>
+          <option value="日语">日语</option>
+          <option value="韩语">韩语</option>
+        </select>
+        <label>模型</label>
+        <select id="trans-model" title="留空使用默认翻译模型"></select>
+        <button class="voice-btn primary" id="trans-btn">翻译选中文件</button>
+      </div>
+      <div id="trans-progress" style="margin-top:6px;font-size:12px"></div>
+      <div class="voice-row" style="margin-top:8px">
+        <label>导出字幕</label>
+        <button class="voice-btn small" data-export="srt" data-trans="0">原版 SRT</button>
+        <button class="voice-btn small" data-export="vtt" data-trans="0">原版 VTT</button>
+        <button class="voice-btn small" data-export="srt" data-trans="1">译文 SRT</button>
+        <button class="voice-btn small" data-export="vtt" data-trans="1">译文 VTT</button>
+      </div>
+    </div>
+    </div>
+  </div>
+</div>
+
+<div id="live-modal">
+  <div class="voice-dialog" style="width:520px">
+    <div class="tool-head">
+      <h3>实时翻译字幕 · 看番剧</h3>
+      <button class="icon-btn" id="live-close">✕</button>
+    </div>
+    <div class="voice-sec" style="border-bottom:none">
+      <div class="voice-row">
+        <label>原声语言</label>
+        <select id="live-source">
+          <option value="ja">日语</option>
+          <option value="en">英语</option>
+          <option value="auto">自动检测</option>
+        </select>
+        <label>翻译成</label>
+        <select id="live-target">
+          <option value="中文">中文</option>
+          <option value="英语">英语</option>
+          <option value="日语">日语</option>
+        </select>
+        <button class="voice-btn primary" id="live-btn-modal">▶ 启动字幕</button>
+      </div>
+      <div class="voice-row" style="margin-top:10px">
+        <label class="voice-check"><input type="checkbox" id="live-no-translate"> 仅识别字幕，不翻译（更快）</label>
+      </div>
+      <div class="voice-hint">启动后弹出置顶字幕窗：拖顶部横条移动，拖右下角缩放，字号随窗口自动变化。字幕区鼠标穿透，不挡画面。程序自动抓取电脑正在播放的声音（不用麦克风），边说边出字。启动/停止都在本窗口操作，左下角按钮也是入口（运行时会高亮）。</div>
+    </div>
+  </div>
+</div>
+
+<div id="qq-modal">
+  <div class="voice-dialog" style="width:600px">
+    <div class="tool-head">
+      <h3>QQ 机器人 · 管理</h3>
+      <button class="icon-btn" id="qq-close">✕</button>
+    </div>
+    <div class="qq-tabs">
+      <button class="qq-tab active" data-tab="status">状态</button>
+      <button class="qq-tab" data-tab="settings">设置</button>
+      <button class="qq-tab" data-tab="memory">记忆</button>
+      <button class="qq-tab" data-tab="stickers">表情包</button>
+      <button class="qq-tab" data-tab="logs">日志</button>
+    </div>
+    <div class="qq-scroll">
+      <!-- 状态 -->
+      <div class="qq-pane active" id="qq-pane-status">
+        <div class="qq-stat"><span class="dot" id="qq-dot-napcat"></span><span>NapCat（QQ 登录）</span><span class="val" id="qq-acc">—</span></div>
+        <div class="qq-stat"><span class="dot" id="qq-dot-ws"></span><span>WebSocket 连接</span><span class="val" id="qq-ws-url">—</span></div>
+        <div class="qq-stat"><span class="dot" id="qq-dot-bridge"></span><span>桥接服务</span><span class="val" id="qq-bridge-pid">—</span></div>
+        <div class="qq-hint" style="margin:12px 0">WebUI：<a id="qq-webui" href="#" target="_blank" style="color:var(--accent)">打开 NapCat 管理页</a>（扫码登录用）</div>
+        <div class="qq-btn-row">
+          <button class="voice-btn primary" id="qq-master-toggle" style="font-weight:600">⏻ 一键停用机器人</button>
+          <button class="voice-btn" id="qq-start-napcat">启动 NapCat</button>
+          <button class="voice-btn" id="qq-bridge-toggle">启动桥接</button>
+          <button class="voice-btn" id="qq-refresh">刷新状态</button>
+        </div>
+        <div class="qq-hint" style="margin-top:12px">提示：启动 NapCat 后，若需重新登录请打开 WebUI 扫码。已登录过可用快速登录免扫码。</div>
+      </div>
+      <!-- 设置 -->
+      <div class="qq-pane" id="qq-pane-settings">
+        <div class="voice-result-label">私聊人设（一对一聊天时的性格）</div>
+        <textarea id="qq-cfg-prompt" spellcheck="false" style="width:100%;min-height:140px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);color:var(--text);font-size:12px;line-height:1.6;font-family:inherit"></textarea>
+        <div class="voice-hint" style="margin:4px 0 12px">一对一私聊时用。想恢复点下面的「恢复默认」。</div>
+        <div class="voice-result-label">群聊人设（群里当普通群友）</div>
+        <textarea id="qq-cfg-group-prompt" spellcheck="false" style="width:100%;min-height:140px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);color:var(--text);font-size:12px;line-height:1.6;font-family:inherit"></textarea>
+        <div class="voice-hint" style="margin:4px 0 14px">群里自动用这套（爱打游戏、看番、接话茬、不黏人）。跟私聊完全分开，保存即生效。</div>
+        <div class="voice-result-label">模型输出参数（影响语气稳定度）</div>
+        <div class="qq-field"><label>随机度 temperature</label><input type="range" id="qq-cfg-temp" min="0.1" max="1.5" step="0.05"><span class="num" id="qq-val-temp"></span></div>
+        <div class="qq-field"><label>候选集 top_p</label><input type="range" id="qq-cfg-topp" min="0.1" max="1" step="0.05"><span class="num" id="qq-val-topp"></span></div>
+        <div class="qq-field"><label>防复读 repeat</label><input type="range" id="qq-cfg-repeat" min="1" max="1.8" step="0.05"><span class="num" id="qq-val-repeat"></span></div>
+        <div class="voice-hint" style="margin:-4px 0 14px">当前 0.9 / 0.9 / 1.3 是晚柚预设实测最自然的组合；调低更稳定，调高更跳脱。</div>
+        <div class="voice-result-label">模型</div>
+        <div class="qq-field"><label>文字模型</label><select id="qq-cfg-text"></select></div>
+        <div class="qq-field"><label>视觉模型</label><select id="qq-cfg-vision"></select></div>
+        <div class="voice-result-label" style="margin-top:14px">拟人化</div>
+        <div class="qq-field"><label>最小延迟</label><input type="range" id="qq-cfg-delay-min" min="0" max="10" step="0.2"><span class="num" id="qq-val-delay-min"></span></div>
+        <div class="qq-field"><label>最大延迟</label><input type="range" id="qq-cfg-delay-max" min="0" max="15" step="0.2"><span class="num" id="qq-val-delay-max"></span></div>
+        <div class="qq-field"><label>打字速度</label><input type="range" id="qq-cfg-cps" min="3" max="40" step="1"><span class="num" id="qq-val-cps"></span></div>
+        <div class="qq-field"><label>私聊沉默率</label><input type="range" id="qq-cfg-priv-sil" min="0" max="0.5" step="0.01"><span class="num" id="qq-val-priv-sil"></span></div>
+        <div class="qq-field"><label>群聊沉默率</label><input type="range" id="qq-cfg-group-sil" min="0" max="1" step="0.05"><span class="num" id="qq-val-group-sil"></span></div>
+        <div class="qq-hint" style="margin:-8px 0 10px;font-size:11px">只在关闭「群聊只回@」后生效。设 0 = 每条群消息都插话，设 1 = 完全不主动插话。</div>
+        <div class="qq-field"><label>表情包概率</label><input type="range" id="qq-cfg-sticker" min="0" max="1" step="0.05"><span class="num" id="qq-val-sticker"></span></div>
+        <div class="voice-result-label" style="margin-top:14px">分段发送（一句话分几条说，更像真人）</div>
+        <div class="qq-field"><label>分段发送</label><input type="checkbox" id="qq-cfg-split" class="voice-check" style="width:auto"></div>
+        <div class="qq-field"><label>最多几条</label><input type="range" id="qq-cfg-split-max" min="1" max="5" step="1"><span class="num" id="qq-val-split-max"></span></div>
+        <div class="qq-field"><label>间隔最短</label><input type="range" id="qq-cfg-gap-min" min="0.2" max="2" step="0.1"><span class="num" id="qq-val-gap-min"></span></div>
+        <div class="qq-field"><label>间隔最长</label><input type="range" id="qq-cfg-gap-max" min="0.3" max="3" step="0.1"><span class="num" id="qq-val-gap-max"></span></div>
+        <div class="qq-field"><label>记忆轮数</label><input type="range" id="qq-cfg-history" min="2" max="40" step="1"><span class="num" id="qq-val-history"></span></div>
+        <div class="qq-field"><label>群聊只回@</label><input type="checkbox" id="qq-cfg-at-only" class="voice-check" style="width:auto"></div>
+        <div class="qq-field"><label>Bot 名字</label><input type="text" id="qq-cfg-names" placeholder="bot,机器人,助手（逗号分隔）"></div>
+        <div class="qq-field"><label>允许的群</label><input type="text" id="qq-cfg-groups" placeholder="留空=所有群，多个用逗号分隔"></div>
+        <div class="qq-btn-row">
+          <button class="voice-btn primary" id="qq-save">保存设置</button>
+          <button class="voice-btn" id="qq-reset-config">恢复默认</button>
+        </div>
+        <div class="qq-hint" style="margin-top:10px">设置保存后自动生效（配置热重载，不用重启）。表情包放进 qq_stickers 文件夹。</div>
+      </div>
+      <!-- 记忆 -->
+      <div class="qq-pane" id="qq-pane-memory">
+        <div class="voice-result-label">长期记忆（重要的事，跨会话保留）</div>
+        <div class="qq-hint" style="margin:2px 0 10px">聊天时自动记住重要信息（爱好、宠物、计划等），也可以手动让它记住。按人/按群分开存。你也能直接对它说「记住：xxx」。</div>
+        <div class="qq-field" style="gap:6px">
+          <select id="qq-lm-session" style="flex:0 0 150px;border:1px solid var(--line);border-radius:7px;padding:6px;background:var(--bg);color:var(--text);font-size:11px"></select>
+          <input type="text" id="qq-lm-input" placeholder="手动记一件事，如：喜欢喝冰美式" style="flex:1">
+          <button class="voice-btn small" id="qq-lm-add">记住</button>
+        </div>
+        <div id="qq-lm-list" style="margin-top:6px"></div>
+        <div class="qq-btn-row"><button class="voice-btn" id="qq-lm-clear" style="color:var(--danger,#d9534f)">清空该会话长期记忆</button></div>
+
+        <div class="voice-result-label" style="margin-top:20px">短期上下文（最近对话）</div>
+        <div class="qq-hint" style="margin:2px 0 10px">按 QQ 号/群号分开，保留设定轮数，聊久了的旧对话会自动丢弃。</div>
+        <div id="qq-mem-list"></div>
+        <div class="qq-btn-row"><button class="voice-btn" id="qq-mem-refresh">刷新</button><button class="voice-btn" id="qq-mem-clear-all" style="color:var(--danger,#d9534f)">清空全部短期记忆</button></div>
+      </div>
+      <!-- 表情包 -->
+      <div class="qq-pane" id="qq-pane-stickers">
+        <div class="qq-hint" style="margin-bottom:10px">给每个表情包打标签，机器人会根据想表达的意思自动选对应的发。比如给一张"摸鱼"图表上"摸鱼 偷懒 摆烂"，它想表达摸鱼时就会发这张。</div>
+        <div class="qq-field" style="gap:6px">
+          <input type="file" id="qq-sticker-file" accept=".png,.jpg,.jpeg,.gif" style="flex:1;font-size:11px">
+          <button class="voice-btn small" id="qq-sticker-upload">上传</button>
+          <button class="voice-btn small" id="qq-sticker-open">📁 打开文件夹</button>
+        </div>
+        <div id="qq-sticker-list" style="margin-top:10px"></div>
+      </div>
+      <!-- 日志 -->
+      <div class="qq-pane" id="qq-pane-logs">
+        <div class="qq-log" id="qq-log-box">（暂无日志，桥接服务启动后会记录到这里）</div>
+        <div class="qq-btn-row"><button class="voice-btn" id="qq-log-refresh">刷新日志</button><label class="voice-check"><input type="checkbox" id="qq-log-auto"> 自动刷新</label></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="mic-device-menu"></div>
+<div id="theme-menu">
+  <div class="mi" data-theme="light">◐ 浅色</div>
+  <div class="mi" data-theme="dark">◑ 深色</div>
+  <div class="mi" data-theme="fresh">◒ 清新</div>
+</div>
+
+<div id="kb-overlay"></div>
+<div id="kb-drawer">
+  <div class="drawer-head">
+    <h2>本地知识库</h2>
+    <button class="icon-btn" id="kb-close">✕</button>
+  </div>
+  <div class="drawer-body">
+    <div class="sec">
+      <h3>提问时使用知识库</h3>
+      <label class="kb-switch"><input type="checkbox" id="kb-enabled"> 开启后，回答会参考下面的文档</label>
+    </div>
+    <div class="sec">
+      <h3>添加文档</h3>
+      <div class="kb-drop" id="kb-drop">点击选择文件，或把文件拖到这里<br><span style="font-size:11px">支持 txt / md / pdf / docx / xlsx / pptx / html / csv / 代码文件</span></div>
+      <input type="file" id="kb-file" multiple style="display:none">
+      <input type="file" id="img-file" accept="image/*" multiple style="display:none">
+      <div id="kb-status" style="font-size:12px;color:var(--muted);margin-top:8px"></div>
+    </div>
+    <div class="sec">
+      <h3>已索引文档 <span id="kb-count" style="color:var(--muted)"></span></h3>
+      <div id="kb-docs"></div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

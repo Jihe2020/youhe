@@ -1,0 +1,23 @@
+# QQ 机器人私密数据（含 token、QQ号、聊天记录、记忆）
+qq_bridge_config.json
+qq_bridge_memory.json
+qq_longmemory.json
+qq_bridge.log
+.subtitle_conf.json
+
+# 表情包（从个人账号导出，不分发）
+qq_stickers/
+qq_stickers.json
+
+# 第三方库和临时文件
+vendor/
+__pycache__/
+*.pyc
+qq_tmp/
+kb_backup_*/
+*.log
+
+# 本地模型文件
+*.gguf
+*.onnx
+sherpa-models/
