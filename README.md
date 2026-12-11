@@ -52,7 +52,7 @@
 | Python | 3.10+（开发用 3.13） |
 | Ollama | 任意新版，需能拉 qwen3:8b（约 5.5GB）和 qwen3-vl:4b（约 3GB） |
 | 内存 | 建议 16GB+（跑 8B 模型） |
-| 显卡 | 非必需，有 NVIDIA 显卡会快很多 |
+| 显卡 | 非必需。聊天/翻译模型（Ollama）有 NVIDIA GPU 时会自动用上，快很多；语音识别（Whisper）固定走 CPU int8，与显卡无关 |
 
 QQ 机器人功能额外需要：[NapCat](https://github.com/NapNeko/NapCatQQ) + 一个**小号** QQ（第三方协议有封号风险，别用主号）。
 
@@ -315,7 +315,7 @@ python qq_bridge.py
 A：先手动 `python server.py` 看报什么错。常见是端口 8741 被占用，或 Python 没装。
 
 **Q：模型回复很慢？**
-A：8B 模型在 CPU 上大概 3-8 token/秒，正常。有 NVIDIA 显卡会快很多。也可以在设置里换小模型（如 qwen3:4b）。
+A：8B 模型在 CPU 上大概 3-8 token/秒，正常。聊天/翻译走 Ollama，有 NVIDIA GPU 会自动用上、快很多（启动脚本里 `OLLAMA_VULKAN=false` 是关掉 Vulkan 走 CUDA）。语音识别（Whisper）写死 `device="cpu", compute_type="int8"`，跟显卡无关。也可以在设置里换小模型（如 qwen3:4b）。
 
 **Q：QQ 机器人连不上 NapCat？**
 A：检查三样：NapCat 的 3001 端口在监听、token 两边一致、消息格式是 Array。
