@@ -72,18 +72,61 @@ pip install pillow beautifulsoup4 opencc openpyxl python-docx python-pptx pypdf 
 pip install faster-whisper soundcard soundfile av sherpa-onnx
 ```
 
-### 2. 装 Ollama 和模型
+### 2. 语音模型（用语音功能才需要）
+
+语音有两条引擎路线，模型**不会**随仓库提供，按下表准备：
+
+| 引擎 | 模型 | 体积 | 怎么获得 |
+|---|---|---|---|
+| faster-whisper | `small`（转录默认） | ≈ 464 MB | **首次使用自动下载**，缓存在 `~/.cache/huggingface/hub/models--Systran--faster-whisper-small/` |
+| faster-whisper | `base`（实时字幕默认） | ≈ 145 MB | 同上，把大小换成 `base`；自动下载 |
+| sherpa-onnx | multilingual zipformer | ≈ 340 MB | **需手动下载**，见下 |
+
+**Whisper 模型**：不用手动下。代码用 `Systran/faster-whisper-{size}` 从 HuggingFace 拉，第一次跑转录/字幕时自动下载（要联网），之后离线可用。想提前下好也可以：
+
+```bash
+python -c "from faster_whisper import WhisperModel; WhisperModel('base')"
+```
+
+模型大小可选 `tiny` / `base` / `small` / `medium` / `large-v3`，越大越准越慢，CPU 上建议 `base` 或 `small`。程序会自动检测本地已有模型，避免重复下载。
+
+**sherpa-onnx 模型**（可选，追求更低延迟时用）：需手动下载 [sherpa-onnx 的 streaming zipformer 多语言模型](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-bilingual-zh-en-2023-02-20.tar.bz2)，解压后把这四个文件放进项目**同级**目录 `sherpa-models/multilingual/`：
+
+```
+encoder-*.onnx
+decoder-*.onnx
+joiner-*.onnx
+tokens.txt
+```
+
+也可以用环境变量 `SHERPA_MODEL_DIR` 指到别处（见 `stream_asr.py` 顶部）。不放的话程序走 Whisper，不影响使用。
+
+**翻译模型**：走 Ollama，翻译质量的关键。
+
+- **默认专用模型**：`hy-mt1.5:1.8b`（腾讯混元翻译，约 1.06 GB），对中英日韩互译效果远好于通用聊天模型。安装：
+  ```bash
+  ollama pull hy-mt1.5:1.8b
+  ```
+- **没装时回退**：`qwen3:8b`（用 system 提示词约束它只输出译文），能翻但不如专用模型准。
+- **自动选择逻辑**：程序按 `hy-mt1.5:1.8b` → 宽松匹配同名前缀 → `qwen3:8b` → 本机第一个模型的顺序挑（见 `voice_engine.py` 的 `pick_translate_model`）。
+- **手动指定**：界面翻译区的"模型"下拉可直接选；或设环境变量 `LOCALCHAT_TRANS_MODEL=你的模型名` 更换默认。
+- **两套提示词**：识别出是 hy-mt 系模型（名字含 `hy-mt`）时走官方翻译 prompt（中英模板分开），其他模型走通用 system 约束。所以装不装专用模型，翻译行为不一样。
+
+> `hy-mt1.5:1.8b` 在前端模型下拉里被特意隐藏了（它只给翻译用，不适合当聊天模型），别奇怪列表里看不到它——翻译区自己的下拉里能选。
+
+### 3. 装 Ollama 和模型
 
 去 [ollama.com](https://ollama.com) 装 Ollama，然后：
 
 ```bash
 ollama pull qwen3:8b
 ollama pull qwen3-vl:4b
+ollama pull hy-mt1.5:1.8b   # 翻译专用，约 1GB；不装也能翻，但质量差一截
 ```
 
-代码里默认文字模型是 `qwen3:8b`，视觉模型是 `qwen3-vl:4b`。想用别的（比如无限制的 abliterated 版）在设置页里改。
+代码里默认文字模型是 `qwen3:8b`，视觉模型是 `qwen3-vl:4b`，翻译模型是 `hy-mt1.5:1.8b`。想用别的（比如无限制的 abliterated 版）在设置页里改。
 
-### 3. 启动
+### 4. 启动
 
 双击 `启动LocalChat.bat`，它会自动拉起 Ollama 和本地服务，然后打开应用窗口。
 
@@ -95,7 +138,7 @@ python server.py
 
 浏览器访问 `http://127.0.0.1:8741`。
 
-### 4.（可选）接 QQ 机器人
+### 5.（可选）接 QQ 机器人
 
 见下面的 [QQ 机器人搭建](#qq-机器人搭建)。
 
